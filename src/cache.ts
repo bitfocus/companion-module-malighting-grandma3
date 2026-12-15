@@ -1,29 +1,5 @@
 // src/cache.ts
-export class SimpleCache<T> {
-	private store = new Map<string, T>()
+import type { SequenceState } from './sequenceFeedback.js'
 
-	set(id: string, value: T): void {
-		this.store.set(id, value)
-	}
-
-	get(id: string): T | undefined {
-		return this.store.get(id)
-	}
-
-	has(id: string): boolean {
-		return this.store.has(id)
-	}
-
-	delete(id: string): boolean {
-		return this.store.delete(id)
-	}
-
-	clear(): void {
-		this.store.clear()
-	}
-}
-
-export type SequenceActiveState = {
-	seqNumber: number
-	state: number
-}
+/** State of all sequences that grandMA3 has sent feedback for, keyed by sequence number. */
+export type SequenceCache = Map<number, SequenceState>

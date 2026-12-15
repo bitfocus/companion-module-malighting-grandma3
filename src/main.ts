@@ -1,15 +1,23 @@
-import { InstanceBase, runEntrypoint, InstanceStatus, SomeCompanionConfigField } from '@companion-module/base'
+import {
+	InstanceBase,
+	runEntrypoint,
+	InstanceStatus,
+	type SharedUdpSocket,
+	type SomeCompanionConfigField,
+} from '@companion-module/base'
 import { GetConfigFields, type ModuleConfig } from './config.js'
 import { UpgradeScripts } from './upgrades.js'
 import { UpdateActions } from './actions.js'
-import { UpdateFeedbacks } from './feedbacks.js'
-import { Server } from 'node-osc'
-import { SequenceActiveState, SimpleCache } from './cache.js'
+import { SEQUENCE_FEEDBACK_IDS, UpdateFeedbacks } from './feedbacks.js'
+import { UpdateVariableDefinitions, sequenceVariableValues } from './variables.js'
+import { decode } from 'node-osc'
+import type { SequenceCache } from './cache.js'
+import { applySequenceMessage, parseSequenceAddress, readOscTypeTags } from './sequenceFeedback.js'
 
 export class ModuleInstance extends InstanceBase<ModuleConfig> {
 	config!: ModuleConfig // Setup in init()
-	private oscServer: Server | null = null
-	seqCache = new SimpleCache<SequenceActiveState[]>()
+	private oscSocket: SharedUdpSocket | null = null
+	seqCache: SequenceCache = new Map()
 
 	constructor(internal: unknown) {
 		super(internal)
@@ -18,123 +26,114 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 	async init(config: ModuleConfig): Promise<void> {
 		this.config = config
 
-		this.seqCache = new SimpleCache<SequenceActiveState[]>()
+		this.seqCache.clear()
 		this.updateStatus(InstanceStatus.Connecting)
-		await this.initOSC(config)
 		this.updateActions()
 		this.updateFeedbacks()
+		this.updateVariableDefinitions()
+		await this.initOSC(config)
 	}
 	// When module gets deleted
 	async destroy(): Promise<void> {
-		if (this.oscServer) {
-			try {
-				await this.oscServer.close()
-			} catch (e) {
-				this.log('debug', `OSC close failed: ${e instanceof Error ? e.message : String(e)}`)
-			}
-			this.oscServer = null
-		}
+		await this.closeOSC()
 		this.seqCache.clear()
 		this.log('debug', 'Module destroyed')
 	}
 
-	// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-	async initOSC(config: ModuleConfig) {
-		if (this.oscServer) {
-			await this.oscServer.close()
-			this.oscServer = null
-		}
-
-		this.oscServer = new Server(Number(config.feedbackPort), '0.0.0.0', () => {
-			this.updateStatus(InstanceStatus.Ok)
-			this.log('info', `OSC server listening on port ${config.feedbackPort}`)
-		})
-
-		this.oscServer.on('message', (msg: any[]) => {
-			// node-osc liefert: [ '/adresse', arg1, arg2, ... ]
-			const address = msg[0] as string
-			const args = msg.slice(1)
-
-			this.handleOSCMessage(address, args)
-		})
-
-		this.oscServer.on('error', (err: Error) => {
-			this.log('error', `OSC error: ${err.message}`)
-			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
+	private async closeOSC(): Promise<void> {
+		const socket = this.oscSocket
+		this.oscSocket = null
+		if (!socket) return
+		socket.removeAllListeners()
+		socket.on('error', () => {})
+		await new Promise<void>((resolve) => {
+			try {
+				socket.close(() => resolve())
+			} catch (e) {
+				this.log('debug', `OSC close failed: ${e instanceof Error ? e.message : String(e)}`)
+				resolve()
+			}
 		})
 	}
 
-	// eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-	handleOSCMessage(address: string, args: any[]) {
-		const uncleanedGma3Address = address.slice(0, address.lastIndexOf('.'))
-		const gma3ObjectNumber = address.slice(address.lastIndexOf('.') + 1)
-		this.log('debug', `OSC received: ${uncleanedGma3Address} + ${gma3ObjectNumber}}`)
+	async initOSC(config: ModuleConfig): Promise<void> {
+		await this.closeOSC()
 
-		let gma3Address
+		const port = Number(config.feedbackPort)
+		if (!Number.isInteger(port) || port < 1 || port > 65535) {
+			this.updateStatus(InstanceStatus.BadConfig, `Invalid output port: ${config.feedbackPort}`)
+			return
+		}
 
-		if (uncleanedGma3Address.includes('/')) {
-			this.log('debug', `OSC address contains prefix: ${uncleanedGma3Address}`)
-			const splitter = uncleanedGma3Address.split('/') // "/test/14.14..."
-			const prefix = splitter[1]
-			gma3Address = splitter[2]
+		// The UDP port is owned by Companion (shared socket), so several connections can listen on it.
+		const socket = this.createSharedUdpSocket('udp4')
+		this.oscSocket = socket
 
-			//only check prefix if anything is set in the config
-			if (this.config.outputPrefix && prefix !== this.config.outputPrefix) {
-				this.log('debug', `OSC message with invalid prefix received: ${prefix} (expected: ${this.config.outputPrefix})`)
+		socket.on('listening', () => {
+			this.updateStatus(InstanceStatus.Ok)
+			this.log('info', `OSC server listening on port ${port}`)
+		})
+
+		socket.on('message', (packet: Buffer) => {
+			let decoded: { oscType?: string; address?: string; args?: { value: unknown }[] }
+			try {
+				decoded = decode(packet) as typeof decoded
+			} catch (e) {
+				this.log('debug', `OSC: could not decode packet: ${e instanceof Error ? e.message : String(e)}`)
 				return
 			}
-		}
-
-		switch (gma3Address) {
-			case '14.14.1.6': {
-				const buttonName = args[0]
-				const infos = args[2]
-
-				let state
-				if (buttonName.includes('Fader')) {
-					state = Number(infos) > 0 ? 1 : 0
-				} else {
-					state = args[1]
-				}
-
-				const seqNumber = Number(gma3ObjectNumber)
-
-				let sequences = this.seqCache.get('sequence_state') as SequenceActiveState[]
-				if (!sequences) {
-					sequences = []
-				}
-
-				const existingIndex = sequences.findIndex((seq) => seq.seqNumber === seqNumber)
-				const prevState = existingIndex >= 0 ? sequences[existingIndex] : null
-				const hasChanged = !prevState || prevState.state !== state
-
-				if (!hasChanged) {
-					break
-				}
-
-				if (existingIndex >= 0) {
-					sequences[existingIndex] = { seqNumber, state }
-				} else {
-					sequences.push({ seqNumber, state })
-				}
-
-				this.seqCache.set('sequence_state', sequences)
-
-				this.log('debug', `State of ${gma3Address} (SEQ) is now ${state} (Seq: ${seqNumber}})`)
-
-				this.checkFeedbacks('sequence_active')
-				break
+			if (decoded.oscType !== 'message' || typeof decoded.address !== 'string') {
+				this.log('debug', 'OSC: ignoring bundle')
+				return
 			}
-			default:
-				break
+			const args = (decoded.args ?? []).map((a) => a.value)
+			try {
+				this.handleOSCMessage(decoded.address, args, readOscTypeTags(packet))
+			} catch (e) {
+				this.log('error', `OSC: failed to handle ${decoded.address}: ${e instanceof Error ? e.message : String(e)}`)
+			}
+		})
+
+		socket.on('error', (err: Error) => {
+			this.log('error', `OSC error: ${err.message}`)
+			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
+		})
+
+		socket.bind(port)
+	}
+
+	handleOSCMessage(address: string, args: unknown[], typeTags?: string): void {
+		this.log('debug', `OSC received: ${address} ${typeTags ? ',' + typeTags + ' ' : ''}${JSON.stringify(args)}`)
+
+		const seq = parseSequenceAddress(address, this.config.outputPrefix, this.config.sequenceAddress)
+		if (seq === null) return
+
+		const prev = this.seqCache.get(seq)
+		const next = applySequenceMessage(prev, args, typeTags)
+		if (!next) {
+			this.log('debug', `OSC: unknown sequence feedback format for sequence ${seq}`)
+			return
 		}
+
+		this.seqCache.set(seq, next)
+		if (!prev) this.updateVariableDefinitions()
+		this.setVariableValues(sequenceVariableValues(seq, next))
+		this.checkFeedbacks(...SEQUENCE_FEEDBACK_IDS)
+
+		this.log(
+			'debug',
+			`Sequence ${seq}: active=${next.active} fader=${next.fader ?? '-'} cue=${next.cueNumber ?? '-'} (${next.lastKey ?? ''})`,
+		)
 	}
 
 	async configUpdated(config: ModuleConfig): Promise<void> {
 		this.config = config
-		await this.initOSC(config)
+		this.seqCache.clear()
 		this.updateActions()
 		this.updateFeedbacks()
+		this.updateVariableDefinitions()
+		this.checkFeedbacks(...SEQUENCE_FEEDBACK_IDS)
+		await this.initOSC(config)
 	}
 
 	// Return config fields for web config
@@ -148,6 +147,10 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 
 	updateFeedbacks(): void {
 		UpdateFeedbacks(this)
+	}
+
+	updateVariableDefinitions(): void {
+		UpdateVariableDefinitions(this)
 	}
 }
 

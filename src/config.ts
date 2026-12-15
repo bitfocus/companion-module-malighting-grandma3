@@ -1,4 +1,5 @@
 import { Regex, type SomeCompanionConfigField } from '@companion-module/base'
+import { DEFAULT_SEQUENCE_ADDRESS } from './sequenceFeedback.js'
 
 export interface ModuleConfig {
 	host: string
@@ -6,6 +7,7 @@ export interface ModuleConfig {
 	inputPrefix: string
 	outputPrefix: string
 	feedbackPort: string
+	sequenceAddress: string
 }
 
 export function GetConfigFields(): SomeCompanionConfigField[] {
@@ -20,7 +22,10 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 				'<br>Here is an short explanaiton for the configuration fields below:' +
 				'<br>- gMA3 Input Port / Prefix = Companion -> gMA3' +
 				'<br>- gMA3 Output Port / Prefix = gMA3 -> Companion<br>' +
-				'<br><b>Important:</b> Prefixes are only being considered if they are set, if not, any message gets through.',
+				'<br><b>Important:</b> Prefixes are only being considered if they are set, if not, any message gets through.<br>' +
+				'<br><b>Feedback:</b> Create a second OSC line in grandMA3 (Menu -> In & Out -> OSC) with "Send" = Yes, ' +
+				'"Enable Output" = Yes, Destination IP = the IP of this Companion machine and Port = the Output Port below. ' +
+				'grandMA3 then sends sequence playback actions (keys, faders, current cue) natively, no plugin needed.',
 		},
 		{
 			type: 'textinput',
@@ -59,6 +64,18 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			label: 'grandMA3 Output Prefix',
 			width: 6,
 			default: '',
+		},
+		{
+			type: 'textinput',
+			id: 'sequenceAddress',
+			label: 'Sequence address (feedback)',
+			tooltip:
+				'Enumerated address of the sequence pool, without the sequence number. ' +
+				'It can change between grandMA3 versions. Check it with: Lua "Printf(GetObject(\'Sequence 1\'):Addr())" ' +
+				'and remove the last number.',
+			width: 6,
+			default: DEFAULT_SEQUENCE_ADDRESS,
+			regex: '/^\\d+(\\.\\d+)*$/',
 		},
 	]
 }

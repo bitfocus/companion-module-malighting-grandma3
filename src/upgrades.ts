@@ -5,6 +5,7 @@ import type {
 	CompanionUpgradeContext,
 } from '@companion-module/base'
 import type { ModuleConfig } from './config.js'
+import { DEFAULT_SEQUENCE_ADDRESS } from './sequenceFeedback.js'
 
 function updateExecButtonPageFromDropdownToInteger(
 	_context: CompanionUpgradeContext<ModuleConfig>,
@@ -61,9 +62,27 @@ function migratePrefixAndPorts(
 	return result
 }
 
+function addSequenceFeedbackAddress(
+	_context: CompanionUpgradeContext<ModuleConfig>,
+	props: CompanionStaticUpgradeProps<ModuleConfig>,
+): CompanionStaticUpgradeResult<ModuleConfig> {
+	const result: CompanionStaticUpgradeResult<ModuleConfig> = {
+		updatedActions: [],
+		updatedConfig: null,
+		updatedFeedbacks: [],
+	}
+	const cfg = props.config
+	if (cfg && cfg.sequenceAddress === undefined) {
+		cfg.sequenceAddress = DEFAULT_SEQUENCE_ADDRESS
+		result.updatedConfig = cfg
+	}
+	return result
+}
+
 export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [
 	updateExecButtonPageFromDropdownToInteger,
 	migratePrefixAndPorts,
+	addSequenceFeedbackAddress,
 	/*
 	 * Place your upgrade scripts here
 	 * Remember that once it has been added it cannot be removed!
