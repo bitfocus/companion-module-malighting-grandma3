@@ -1,17 +1,18 @@
 {
 	"name": "malighting-grandma3",
-	"version": "1.5.0",
+	"version": "2.0.0",
 	"main": "dist/main.js",
 	"type": "module",
 	"scripts": {
 		"postinstall": "husky",
 		"format": "prettier -w .",
 		"package": "yarn build && companion-module-build",
-		"build": "rimraf dist && yarn build:main",
+		"build": "yarn clean && yarn build:main",
 		"build:main": "tsc -p tsconfig.build.json",
 		"dev": "tsc -p tsconfig.build.json --watch",
 		"lint:raw": "eslint",
-		"lint": "yarn lint:raw ."
+		"lint": "yarn lint:raw .",
+		"clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\""
 	},
 	"license": "MIT",
 	"repository": {
@@ -19,19 +20,18 @@
 		"url": "git+https://github.com/bitfocus/companion-module-malighting-grandma3.git"
 	},
 	"dependencies": {
-		"@companion-module/base": "~1.14.1",
+		"@companion-module/base": "~2.2.2",
 		"node-osc": "^11.3.0"
 	},
 	"devDependencies": {
-		"@companion-module/tools": "^2.8.0",
+		"@companion-module/tools": "^3.2.2",
 		"@types/node": "^22.19.3",
-		"eslint": "^9.39.2",
+		"eslint": "^10.2.0",
 		"husky": "^9.1.7",
-		"lint-staged": "^16.2.7",
+		"lint-staged": "^17.0.0",
 		"prettier": "^3.7.4",
-		"rimraf": "^6.1.2",
 		"typescript": "~5.9.3",
-		"typescript-eslint": "^8.51.0"
+		"typescript-eslint": "^8.56.1"
 	},
 	"prettier": "@companion-module/tools/.prettierrc.json",
 	"lint-staged": {

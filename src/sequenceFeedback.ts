@@ -6,6 +6,13 @@
 
 export const DEFAULT_SEQUENCE_ADDRESS = '14.14.1.6'
 
+/** Converts an action/feedback option value to text. Objects/arrays/null become an empty string. */
+export function optionText(value: unknown): string {
+	if (typeof value === 'string') return value
+	if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+	return ''
+}
+
 export type SequenceState = {
 	/** latched || momentary */
 	active: boolean

@@ -32,6 +32,8 @@ This page is a virtual numpad that allows you to use the grandMA3 Software witho
 
 Built for and based on **grandMA3 version 2.2.1.1** (grandMA3 OSC documentation, 01/2025).
 
+Requires **Companion 5.1 or newer** (module API 2.2).
+
 The feedback uses the sequence address `14.14.1.6.X` documented for this version. grandMA3 can change this address between software versions. If feedback stops working after an update, adjust the **Sequence address** field in the connection config.
 
 # Feedback (grandMA3 → Companion)

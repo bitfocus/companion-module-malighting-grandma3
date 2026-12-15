@@ -1,6 +1,5 @@
-import type { ModuleInstance } from './main.js'
-
-export const SEQUENCE_FEEDBACK_IDS = ['sequence_active', 'sequence_fader', 'sequence_cue']
+import type ModuleInstance from './main.js'
+import { optionText } from './sequenceFeedback.js'
 
 export function UpdateFeedbacks(self: ModuleInstance): void {
 	self.setFeedbackDefinitions({
@@ -109,10 +108,11 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 					useVariables: true,
 				},
 			],
-			callback: async (feedback, context) => {
+			callback: (feedback) => {
 				const state = self.seqCache.get(Number(feedback.options.sequence_number))
 				if (!state?.cueNumber) return false
-				const wanted = (await context.parseVariablesInString(String(feedback.options.cue_number ?? ''))).trim()
+				// Companion parses variables in this option before calling the callback (useVariables)
+				const wanted = optionText(feedback.options.cue_number).trim()
 				if (wanted === '') return false
 				// compare numerically so "1" matches "1.0"
 				const a = Number(wanted)

@@ -1,12 +1,12 @@
-import { Regex, type SomeCompanionConfigField } from '@companion-module/base'
+import type { SomeCompanionConfigField } from '@companion-module/base'
 import { DEFAULT_SEQUENCE_ADDRESS } from './sequenceFeedback.js'
 
-export interface ModuleConfig {
+export type ModuleConfig = {
 	host: string
 	port: number
 	inputPrefix: string
 	outputPrefix: string
-	feedbackPort: string
+	feedbackPort: number
 	sequenceAddress: string
 }
 
@@ -30,18 +30,21 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 		{
 			type: 'textinput',
 			id: 'host',
-			label: 'grandMA3 Console IP',
+			label: 'grandMA3 Console IP / Hostname',
 			width: 6,
-			regex: Regex.IP,
+			minLength: 1,
 			default: '127.0.0.1',
 		},
 		{
-			type: 'textinput',
+			type: 'number',
 			id: 'port',
 			label: 'grandMA3 Input Port',
 			width: 6,
-			regex: Regex.PORT,
-			default: '8081',
+			min: 1,
+			max: 65535,
+			asInteger: true,
+			clampValues: true,
+			default: 8081,
 		},
 		{
 			type: 'textinput',
@@ -51,12 +54,15 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			default: '',
 		},
 		{
-			type: 'textinput',
+			type: 'number',
 			id: 'feedbackPort',
 			label: 'grandMA3 Output Port',
 			width: 6,
-			default: '8082',
-			regex: Regex.PORT,
+			min: 1,
+			max: 65535,
+			asInteger: true,
+			clampValues: true,
+			default: 8082,
 		},
 		{
 			type: 'textinput',

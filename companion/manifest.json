@@ -1,9 +1,11 @@
 {
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
 	"id": "malighting-grandma3",
-	"name": "malighting-grandma3",
+	"name": "MA Lighting grandMA3",
 	"shortname": "GrandMA3",
 	"description": "Control GrandMA3 via OSC",
-	"version": "1.5.0",
+	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-malighting-grandma3.git",
 	"bugs": "https://github.com/bitfocus/companion-module-malighting-grandma3/issues",

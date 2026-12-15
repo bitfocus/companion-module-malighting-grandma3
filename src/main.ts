@@ -1,20 +1,33 @@
 import {
 	InstanceBase,
-	runEntrypoint,
 	InstanceStatus,
+	type CompanionActionSchemaWithoutResult,
+	type CompanionBooleanFeedbackSchema,
+	type CompanionOptionValues,
+	type CompanionVariableValues,
+	type InstanceTypes,
 	type SharedUdpSocket,
 	type SomeCompanionConfigField,
 } from '@companion-module/base'
 import { GetConfigFields, type ModuleConfig } from './config.js'
-import { UpgradeScripts } from './upgrades.js'
 import { UpdateActions } from './actions.js'
-import { SEQUENCE_FEEDBACK_IDS, UpdateFeedbacks } from './feedbacks.js'
+import { UpdateFeedbacks } from './feedbacks.js'
 import { UpdateVariableDefinitions, sequenceVariableValues } from './variables.js'
 import { decode } from 'node-osc'
 import type { SequenceCache } from './cache.js'
 import { applySequenceMessage, parseSequenceAddress, readOscTypeTags } from './sequenceFeedback.js'
 
-export class ModuleInstance extends InstanceBase<ModuleConfig> {
+export { UpgradeScripts } from './upgrades.js'
+
+export interface ModuleTypes extends InstanceTypes {
+	config: ModuleConfig
+	secrets: undefined
+	actions: Record<string, CompanionActionSchemaWithoutResult<CompanionOptionValues>>
+	feedbacks: Record<string, CompanionBooleanFeedbackSchema<CompanionOptionValues>>
+	variables: CompanionVariableValues
+}
+
+export default class ModuleInstance extends InstanceBase<ModuleTypes> {
 	config!: ModuleConfig // Setup in init()
 	private oscSocket: SharedUdpSocket | null = null
 	seqCache: SequenceCache = new Map()
@@ -118,7 +131,7 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 		this.seqCache.set(seq, next)
 		if (!prev) this.updateVariableDefinitions()
 		this.setVariableValues(sequenceVariableValues(seq, next))
-		this.checkFeedbacks(...SEQUENCE_FEEDBACK_IDS)
+		this.checkFeedbacks('sequence_active', 'sequence_fader', 'sequence_cue')
 
 		this.log(
 			'debug',
@@ -132,7 +145,7 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 		this.updateActions()
 		this.updateFeedbacks()
 		this.updateVariableDefinitions()
-		this.checkFeedbacks(...SEQUENCE_FEEDBACK_IDS)
+		this.checkFeedbacks('sequence_active', 'sequence_fader', 'sequence_cue')
 		await this.initOSC(config)
 	}
 
@@ -153,5 +166,3 @@ export class ModuleInstance extends InstanceBase<ModuleConfig> {
 		UpdateVariableDefinitions(this)
 	}
 }
-
-runEntrypoint(ModuleInstance, UpgradeScripts)

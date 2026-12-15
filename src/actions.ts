@@ -1,8 +1,11 @@
-import type { ModuleInstance } from './main.js'
+import type { OSCMetaArgument } from '@companion-module/base'
+import type ModuleInstance from './main.js'
+import { optionText } from './sequenceFeedback.js'
 
 export function UpdateActions(self: ModuleInstance): void {
-	const sendOscMessage = (path: any, args: any) => {
-		self.log('debug', `OSC: Sending to ${self.config.host}:${self.config.port} ${path}`)
+	const sendOscMessage = (path: string, args: OSCMetaArgument[]) => {
+		const port = Number(self.config.port)
+		self.log('debug', `OSC: Sending to ${self.config.host}:${port} ${path}`)
 		self.log('debug', `OSC: Sending args ${JSON.stringify(args)}`)
 
 		let customPath = path
@@ -10,7 +13,7 @@ export function UpdateActions(self: ModuleInstance): void {
 			customPath = '/' + self.config.inputPrefix + path
 			self.log('debug', `OSC: Using custom path ${customPath}`)
 		}
-		self.oscSend(self.config.host, self.config.port, customPath, args)
+		self.oscSend(self.config.host, port, customPath, args)
 	}
 
 	self.setActionDefinitions({
@@ -32,7 +35,7 @@ export function UpdateActions(self: ModuleInstance): void {
 					self.log('error', `Quickey: Invalid number`)
 					return
 				}
-				const quickey = event.options.quickey
+				const quickey = optionText(event.options.quickey)
 
 				self.log('debug', `Quickey: Trigger by number ${quickey}`)
 
@@ -55,7 +58,7 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				const quickey = event.options.quickey
+				const quickey = optionText(event.options.quickey)
 
 				self.log('debug', `Quickey: Trigger by name ${quickey}`)
 
@@ -84,7 +87,7 @@ export function UpdateActions(self: ModuleInstance): void {
 					self.log('error', `Group: Invalid number`)
 					return
 				}
-				const group = event.options.group
+				const group = optionText(event.options.group)
 
 				self.log('debug', `Group: Select by number ${group}`)
 
@@ -107,7 +110,7 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				const group = event.options.group
+				const group = optionText(event.options.group)
 
 				self.log('debug', `Group: Select by name ${group}`)
 
@@ -136,7 +139,7 @@ export function UpdateActions(self: ModuleInstance): void {
 					self.log('error', `MAtrick: Invalid number`)
 					return
 				}
-				const matrick = event.options.matrick
+				const matrick = optionText(event.options.matrick)
 
 				self.log('debug', `MAtrick: Select by number ${matrick}`)
 
@@ -159,7 +162,7 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				const matrick = event.options.matrick
+				const matrick = optionText(event.options.matrick)
 
 				self.log('debug', `MAtrick: Select by name ${matrick}`)
 
@@ -188,7 +191,7 @@ export function UpdateActions(self: ModuleInstance): void {
 					self.log('error', `Sequence: Invalid number`)
 					return
 				}
-				const sequence = event.options.sequence
+				const sequence = optionText(event.options.sequence)
 
 				self.log('debug', `Sequence: Select by number ${sequence}`)
 
@@ -211,7 +214,7 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				const sequence = event.options.sequence
+				const sequence = optionText(event.options.sequence)
 
 				self.log('debug', `Sequence: Select by name ${sequence}`)
 
@@ -240,7 +243,7 @@ export function UpdateActions(self: ModuleInstance): void {
 					self.log('error', `Plugin: Invalid number`)
 					return
 				}
-				const plugin = event.options.plugin
+				const plugin = optionText(event.options.plugin)
 
 				self.log('debug', `Plugin: Call by number ${plugin}`)
 
@@ -263,7 +266,7 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				const plugin = event.options.plugin
+				const plugin = optionText(event.options.plugin)
 
 				self.log('debug', `Plugin: Call by name ${plugin}`)
 
@@ -292,7 +295,7 @@ export function UpdateActions(self: ModuleInstance): void {
 					self.log('error', `Macro: Invalid number`)
 					return
 				}
-				const macro = event.options.macro
+				const macro = optionText(event.options.macro)
 
 				self.log('debug', `Macro: Call by number ${macro}`)
 
@@ -315,7 +318,7 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				const macro = event.options.macro
+				const macro = optionText(event.options.macro)
 
 				self.log('debug', `Macro: Call by name ${macro}`)
 
@@ -388,7 +391,7 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				const command = event.options.atmenu
+				const command = optionText(event.options.atmenu)
 
 				self.log('debug', `Menu: Execute ${command}`)
 
@@ -412,14 +415,13 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				let command = event.options.command
+				// Companion parses variables in this option before calling the callback (useVariables)
+				const command = optionText(event.options.command)
 
-				if (command === undefined) {
+				if (command.trim() === '') {
 					self.log('error', `Command: Invalid command`)
 					return
 				}
-
-				command = await self.parseVariablesInString(command.toString())
 
 				self.log('debug', `Command: Execute ${command}`)
 
@@ -448,6 +450,8 @@ export function UpdateActions(self: ModuleInstance): void {
 					type: 'checkbox',
 					label: 'Use current page',
 					default: false,
+					// referenced by isVisibleExpression of "page", so it must not be an expression itself
+					disableAutoExpression: true,
 				},
 				{
 					id: 'button_number',
@@ -475,19 +479,21 @@ export function UpdateActions(self: ModuleInstance): void {
 				},
 			],
 			callback: async (event) => {
-				const button_number = event.options.button_number
-				const button_state = event.options.button_state
-				const use_current_page = event.options.current_page
-				const page = event.options.page
+				const button_number = optionText(event.options.button_number)
+				const button_state = optionText(event.options.button_state)
+				const use_current_page = event.options.current_page === true
+				const page = optionText(event.options.page)
 
 				self.log('debug', `Executor: Button ${button_number} ${button_state} on page ${page}`)
 
 				const pageVal = use_current_page ? '' : page
 
 				if (button_state === 'push') {
+					// "i 1" = press the key (grandMA3 OSC API)
 					sendOscMessage('/Page' + pageVal + '/Key' + button_number, [
 						{
-							type: 'T',
+							type: 'i',
+							value: 1,
 						},
 					])
 				} else {

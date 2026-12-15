@@ -1,22 +1,20 @@
-import type { CompanionVariableDefinition, CompanionVariableValues } from '@companion-module/base'
-import type { ModuleInstance } from './main.js'
+import type { CompanionVariableDefinitions, CompanionVariableValues } from '@companion-module/base'
+import type ModuleInstance from './main.js'
 import type { SequenceState } from './sequenceFeedback.js'
 
 export function UpdateVariableDefinitions(self: ModuleInstance): void {
-	const definitions: CompanionVariableDefinition[] = [
-		{ variableId: 'last_seq', name: 'Number of the last sequence grandMA3 sent feedback for' },
-	]
+	const definitions: CompanionVariableDefinitions = {
+		last_seq: { name: 'Number of the last sequence grandMA3 sent feedback for' },
+	}
 
 	const sequences = [...self.seqCache.keys()].sort((a, b) => a - b)
 	for (const seq of sequences) {
-		definitions.push(
-			{ variableId: `seq_${seq}_active`, name: `Sequence ${seq}: active (true/false)` },
-			{ variableId: `seq_${seq}_fader`, name: `Sequence ${seq}: master fader (0-100)` },
-			{ variableId: `seq_${seq}_cue`, name: `Sequence ${seq}: current cue number` },
-			{ variableId: `seq_${seq}_cue_name`, name: `Sequence ${seq}: current cue name` },
-			{ variableId: `seq_${seq}_name`, name: `Sequence ${seq}: name` },
-			{ variableId: `seq_${seq}_info`, name: `Sequence ${seq}: raw info "<name> <cue number> <cue name>"` },
-		)
+		definitions[`seq_${seq}_active`] = { name: `Sequence ${seq}: active (true/false)` }
+		definitions[`seq_${seq}_fader`] = { name: `Sequence ${seq}: master fader (0-100)` }
+		definitions[`seq_${seq}_cue`] = { name: `Sequence ${seq}: current cue number` }
+		definitions[`seq_${seq}_cue_name`] = { name: `Sequence ${seq}: current cue name` }
+		definitions[`seq_${seq}_name`] = { name: `Sequence ${seq}: name` }
+		definitions[`seq_${seq}_info`] = { name: `Sequence ${seq}: raw info "<name> <cue number> <cue name>"` }
 	}
 
 	self.setVariableDefinitions(definitions)

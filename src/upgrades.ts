@@ -7,23 +7,30 @@ import type {
 import type { ModuleConfig } from './config.js'
 import { DEFAULT_SEQUENCE_ADDRESS } from './sequenceFeedback.js'
 
+type UpgradeProps = CompanionStaticUpgradeProps<ModuleConfig, undefined>
+type UpgradeResult = CompanionStaticUpgradeResult<ModuleConfig, undefined>
+
 function updateExecButtonPageFromDropdownToInteger(
 	_context: CompanionUpgradeContext<ModuleConfig>,
-	props: CompanionStaticUpgradeProps<ModuleConfig>,
-): CompanionStaticUpgradeResult<ModuleConfig> {
-	const result: CompanionStaticUpgradeResult<ModuleConfig> = {
+	props: UpgradeProps,
+): UpgradeResult {
+	const result: UpgradeResult = {
 		updatedActions: [],
 		updatedConfig: null,
 		updatedFeedbacks: [],
 	}
 
 	for (const action of props.actions) {
+		// Module API 2.0: option values are wrapped as { isExpression, value }
+		const page = action.options.page
 		if (
 			action.actionId === 'exec_button' &&
-			typeof action.options.page === 'string' &&
-			!isNaN(parseInt(action.options.page))
+			page &&
+			!page.isExpression &&
+			typeof page.value === 'string' &&
+			!isNaN(parseInt(page.value))
 		) {
-			action.options.page = parseInt(action.options.page)
+			action.options.page = { isExpression: false, value: parseInt(page.value) }
 			result.updatedActions.push(action)
 		}
 	}
@@ -31,16 +38,13 @@ function updateExecButtonPageFromDropdownToInteger(
 	return result
 }
 
-function migratePrefixAndPorts(
-	_context: CompanionUpgradeContext<ModuleConfig>,
-	props: CompanionStaticUpgradeProps<ModuleConfig>,
-): CompanionStaticUpgradeResult<ModuleConfig> {
-	const result: CompanionStaticUpgradeResult<ModuleConfig> = {
+function migratePrefixAndPorts(_context: CompanionUpgradeContext<ModuleConfig>, props: UpgradeProps): UpgradeResult {
+	const result: UpgradeResult = {
 		updatedActions: [],
 		updatedConfig: null,
 		updatedFeedbacks: [],
 	}
-	const cfg = props.config as (ModuleConfig & { prefix?: string }) | null
+	const cfg = props.config as (Omit<ModuleConfig, 'feedbackPort'> & { prefix?: string; feedbackPort?: unknown }) | null
 	if (!cfg) return result
 
 	let changed = false
@@ -54,19 +58,19 @@ function migratePrefixAndPorts(
 		changed = true
 	}
 	if (cfg.feedbackPort === undefined) {
-		cfg.feedbackPort = '8082'
+		cfg.feedbackPort = 8082
 		changed = true
 	}
 
-	if (changed) result.updatedConfig = cfg
+	if (changed) result.updatedConfig = cfg as unknown as ModuleConfig
 	return result
 }
 
 function addSequenceFeedbackAddress(
 	_context: CompanionUpgradeContext<ModuleConfig>,
-	props: CompanionStaticUpgradeProps<ModuleConfig>,
-): CompanionStaticUpgradeResult<ModuleConfig> {
-	const result: CompanionStaticUpgradeResult<ModuleConfig> = {
+	props: UpgradeProps,
+): UpgradeResult {
+	const result: UpgradeResult = {
 		updatedActions: [],
 		updatedConfig: null,
 		updatedFeedbacks: [],
@@ -79,10 +83,38 @@ function addSequenceFeedbackAddress(
 	return result
 }
 
-export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [
+/** Module API 2.2: the ports are number fields instead of text fields with Regex.PORT. */
+function convertPortsToNumbers(_context: CompanionUpgradeContext<ModuleConfig>, props: UpgradeProps): UpgradeResult {
+	const result: UpgradeResult = {
+		updatedActions: [],
+		updatedConfig: null,
+		updatedFeedbacks: [],
+	}
+	const cfg = props.config as (Omit<ModuleConfig, 'port' | 'feedbackPort'> & Record<string, unknown>) | null
+	if (!cfg) return result
+
+	let changed = false
+	for (const [key, fallback] of [
+		['port', 8081],
+		['feedbackPort', 8082],
+	] as const) {
+		const value = cfg[key]
+		if (typeof value !== 'number') {
+			const parsed = typeof value === 'string' ? parseInt(value, 10) : NaN
+			cfg[key] = Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535 ? parsed : fallback
+			changed = true
+		}
+	}
+
+	if (changed) result.updatedConfig = cfg as unknown as ModuleConfig
+	return result
+}
+
+export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig, undefined>[] = [
 	updateExecButtonPageFromDropdownToInteger,
 	migratePrefixAndPorts,
 	addSequenceFeedbackAddress,
+	convertPortsToNumbers,
 	/*
 	 * Place your upgrade scripts here
 	 * Remember that once it has been added it cannot be removed!
