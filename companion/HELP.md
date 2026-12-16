@@ -1,77 +1,101 @@
-# GrandMA3 Connection
+# MA Lighting grandMA3
 
-Connection to control your grandMA3 Software via OSC.
+Control a grandMA3 console or grandMA3 onPC from Companion via OSC, and show the state of your sequences on your buttons.
 
-# Installation
+> [!IMPORTANT]
+> **Compatibility**
+>
+> - **grandMA3 2.6** (grandMA3 OSC documentation, 12/2026). Only this version is supported. With older grandMA3 versions you may see errors or no feedback at all.
+> - **Companion 5.1 or newer**.
 
-1. In configuration tab specify the "Console IP", "Console OSC Port" and "Prefix" you want to send on.
-2. Configure OSC (Settings -> In&Out) with the same settings as set in the configuration tab. (Same IP, Port & Prefix). Make sure to check "Receive Command" and "Receive", if not checked, the plugin will not work. [Tutorial](https://help2.malighting.com/Page/grandMA3/remote_inputs_osc/en/1.9)
-3. Create a button, select action and start!
+## How it works
 
-# Example configuration
+The module uses two OSC connections:
 
-I do provide a custom-made Companion Layout for a StreamDeck XL, that is fully compatible with this plugin. You can download it from [here](https://github.com/bitfocus/companion-module-malighting-grandma3/tree/main/configuration-examples).
-It comes with a LUA plugin, that you can import into your grandMA3 onPC Software, that automatically creates an OSC entry, and the corresponding Quickeys needed for my custom Companion Layout.
+| Direction            | Used for                                 | Config fields in Companion                           | Default port |
+| -------------------- | ---------------------------------------- | ---------------------------------------------------- | ------------ |
+| Companion → grandMA3 | Actions (commands, executor keys)        | **grandMA3 Input Port**, **grandMA3 Input Prefix**   | `8081`       |
+| grandMA3 → Companion | Feedbacks and variables (sequence state) | **grandMA3 Output Port**, **grandMA3 Output Prefix** | `8082`       |
 
-It also comes with a page named "Numpad" that allows you to use it with the Software VICREO-Listener which can be downloaded on the plugin page after importing the Layout.
-This page is a virtual numpad that allows you to use the grandMA3 Software without a physical keyboard.
+You only need the second connection if you want feedbacks or variables.
 
-# Functions
+## Setup
 
-- Select Sequences
-- Select MAtricks
-- Call Macros
-- Call Plugins
-- Select Groups
-- Run Quick Keys
-- At Menu
-- Run Commands
-- Toggle Executor Buttons (100/200/300/400)
+### 1. Companion
 
-# Compatibility
+In the connection config, enter:
 
-Built for and based on **grandMA3 version 2.6** (grandMA3 OSC documentation, 12/2026).
+- **grandMA3 Console IP / Hostname**: the IP address of your console or onPC computer.
+- **grandMA3 Input Port**: the port grandMA3 receives on (default `8081`).
+- **grandMA3 Output Port**: the port Companion receives feedback on (default `8082`).
+- **Prefixes** (optional): leave them empty unless you also set a prefix in grandMA3. If a prefix is set, it must be exactly the same in Companion and grandMA3.
 
-Requires **Companion 5.1 or newer** (module API 2.2).
+### 2. grandMA3: line for actions
 
-Only the latest grandMA3 version is supported. Older grandMA3 versions may not be compatible with the feedback.
+1. Open **Menu → In & Out → OSC** and add an OSC line.
+2. **Destination IP**: the IP address of the Companion computer.
+3. **Port**: the same as **grandMA3 Input Port** in Companion (default `8081`).
+4. Set **Enable Input**, **Receive** and **Receive Command** to `Yes`.
 
-# Feedback (grandMA3 → Companion)
+Without **Receive** and **Receive Command** the actions do nothing.
 
-grandMA3 natively sends OSC feedback for sequence playback actions. No plugin is needed.
+### 3. grandMA3: line for feedback (optional)
 
-## Setup in grandMA3
+grandMA3 sends sequence playback feedback by itself. No plugin is needed.
 
-1. Menu → In & Out → OSC: add a **second** OSC line for the feedback. A line uses its port for both sending and receiving.
-2. Destination IP = the IP of the Companion machine. Port = the **grandMA3 Output Port** from the connection config (default `8082`).
-3. Set **Enable Output** and **Send** to `Yes`.
-4. Optional: set a prefix and enter the same prefix as **grandMA3 Output Prefix** in Companion. If a prefix is set in Companion, only messages with exactly this prefix are accepted.
-5. Optional: enable **Echo Output** to see the sent messages in the System Monitor.
+1. Add a **second** OSC line. Each line uses its port for both sending and receiving, so feedback needs its own line.
+2. **Destination IP**: the IP address of the Companion computer.
+3. **Port**: the same as **grandMA3 Output Port** in Companion (default `8082`).
+4. Set **Enable Output** and **Send** to `Yes`.
+5. Optional: set **Echo Output** to `Yes` to see the sent messages in the System Monitor.
+
+## Actions
+
+| Action                            | What it does                                                                     |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| Select Quickey via number / name  | Runs a Quickey.                                                                  |
+| Select Group via number / name    | Selects the fixtures of a group.                                                 |
+| Select MAtrick via number / name  | Applies a MAtricks pool object.                                                  |
+| Select Sequence via number / name | Selects a sequence.                                                              |
+| Call Plugin via number / name     | Starts a plugin.                                                                 |
+| Call Macro via number / name      | Runs a macro.                                                                    |
+| At Menu                           | At Full, At Zero, Release, Copy/Paste Programmer and more.                       |
+| Run Command                       | Sends any grandMA3 command. Variables are allowed.                               |
+| Executor Button                   | Presses or releases an executor key (e.g. 201) on a page or on the current page. |
 
 ## Feedbacks
 
-- **Check if a sequence is active**: the sequence is running (Go/On/Toggle/FaderMaster > 0) or temporarily on (Flash/Temp/Swop held, FaderTemp > 0).
-- **Check the master fader level of a sequence**: compares the master fader value (%).
-- **Check the current cue of a sequence**: matches the current cue number. Variables are allowed.
+| Feedback                                   | Is on when                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Check if a sequence is active              | The sequence runs (Go, On, Toggle, master fader above 0) or is held on (Flash, Temp, Swop, FaderTemp). |
+| Check the master fader level of a sequence | The master fader matches the comparison, for example `> 50` %.                                         |
+| Check the current cue of a sequence        | The sequence is at the given cue number. Variables are allowed.                                        |
 
 ## Variables
 
-Variables are created for every sequence grandMA3 has sent feedback for (`X` = sequence number):
+A sequence gets variables after grandMA3 has sent feedback for it once. `X` is the sequence number. Replace `grandma3` with the label of your connection.
 
-| Variable                     | Content                                                           |
-| ---------------------------- | ----------------------------------------------------------------- |
-| `$(grandma3:seq_X_active)`   | `true` / `false`                                                  |
-| `$(grandma3:seq_X_fader)`    | Master fader value 0–100                                          |
-| `$(grandma3:seq_X_cue)`      | Current cue number                                                |
-| `$(grandma3:seq_X_cue_name)` | Current cue name                                                  |
-| `$(grandma3:seq_X_name)`     | Sequence name (from key and fader feedback)                       |
-| `$(grandma3:seq_X_info)`     | Raw text from grandMA3: `<sequence name>;<cue number> <cue name>` |
-| `$(grandma3:last_seq)`       | Number of the last sequence that sent feedback                    |
+| Variable                     | Content                                         |
+| ---------------------------- | ----------------------------------------------- |
+| `$(grandma3:seq_X_active)`   | `true` or `false`                               |
+| `$(grandma3:seq_X_fader)`    | Master fader, 0–100                             |
+| `$(grandma3:seq_X_cue)`      | Current cue number                              |
+| `$(grandma3:seq_X_cue_name)` | Current cue name                                |
+| `$(grandma3:seq_X_name)`     | Sequence name                                   |
+| `$(grandma3:seq_X_info)`     | Text as sent by grandMA3, e.g. `Strobe;1 Cue 1` |
+| `$(grandma3:last_seq)`       | Number of the last sequence that sent feedback  |
 
-Replace `grandma3` with the label of your connection. The variables can be used in button text and in triggers.
+You can use the variables in button text and in triggers.
 
-## Limitations
+## Good to know
 
-- grandMA3 only sends feedback when a playback action happens. It cannot be asked for the current state. After Companion or the connection starts, the state stays unknown (inactive) until the next action on that sequence.
-- The state is derived from the keys and faders used: Go, On, Off, Toggle, Flash, Temp, Swop, FaderMaster and FaderTemp. Changes made in ways grandMA3 does not report (for example, a sequence stopped by another sequence) are not seen.
-- The sequence and cue name are split from one text sent by grandMA3 (at the `;`). If a sequence name contains a `;` followed by a number, check `seq_X_info`.
+- **The state is unknown after a start.** grandMA3 only sends feedback when something happens on a sequence, and Companion cannot ask for the current state. After Companion or the connection starts, every sequence shows as inactive until it is used again.
+- **Some changes are not reported.** The state is worked out from the keys and faders used (Go, On, Off, Toggle, Flash, Temp, Swop, FaderMaster, FaderTemp). If grandMA3 changes a sequence without such an action, for example when another sequence stops it, Companion does not see it.
+- **Names with `;`:** the sequence name and the cue are split at the `;`. If a sequence name contains a `;` followed by a number, check `seq_X_info`.
+
+## Example configuration
+
+A ready-made Companion layout for a Stream Deck XL is available in the [configuration examples](https://github.com/bitfocus/companion-module-malighting-grandma3/tree/main/configuration-examples). It includes:
+
+- A Lua plugin for grandMA3 that creates the OSC line and the Quickeys the layout uses.
+- A "Numpad" page that works as a virtual keyboard for grandMA3 together with VICREO Listener (downloadable from the plugin page after importing the layout).

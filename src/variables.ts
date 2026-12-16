@@ -14,7 +14,9 @@ export function UpdateVariableDefinitions(self: ModuleInstance): void {
 		definitions[`seq_${seq}_cue`] = { name: `Sequence ${seq}: current cue number` }
 		definitions[`seq_${seq}_cue_name`] = { name: `Sequence ${seq}: current cue name` }
 		definitions[`seq_${seq}_name`] = { name: `Sequence ${seq}: name` }
-		definitions[`seq_${seq}_info`] = { name: `Sequence ${seq}: raw info "<name> <cue number> <cue name>"` }
+		definitions[`seq_${seq}_info`] = {
+			name: `Sequence ${seq}: text as sent by grandMA3 "<name>;<cue number> <cue name>"`,
+		}
 	}
 
 	self.setVariableDefinitions(definitions)
