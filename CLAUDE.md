@@ -9,7 +9,7 @@ This applies especially to **versioning** and **upgrade scripts** (rules below).
 
 ## Project facts
 
-- **Supported grandMA3 version: 2.2.1.1** (grandMA3 OSC API documentation, 01/2025, the latest available). The sequence feedback address is `14.14.1.6.X`, with message formats `sis` (key), `sif` (fader, absolute) and `sii` (fader, relative). When moving to a newer grandMA3 version, update this line and the "Compatibility" section in `companion/HELP.md`.
+- **Supported grandMA3 version: 2.6** (grandMA3 OSC API documentation, 12/2026, the latest available). Only the latest grandMA3 version is supported, with no fallbacks for older versions. The sequence feedback address `14.14.1.7.X` is fixed in `src/sequenceFeedback.ts` (no config field), with message formats `sis` (key, cue text `<SeqName>;<CueNumber> <CueName>`), `sifs` (fader, absolute) and `siis` (fader, relative); the last `s` is the sequence name. Other v2.6 pool addresses: Group `14.14.1.6.X`, Preset `14.14.1.5.X.Y`, Plugin `14.14.1.8.X`, Timer `14.14.1.16.X`, ScreenConfiguration `14.19.X.11.Y`. When moving to a newer grandMA3 version, update this line and the "Compatibility" section in `companion/HELP.md`.
 - **Companion module API 2.2** (`@companion-module/base` ~2.2, `@companion-module/tools` 3.x), which needs **Companion 5.1+**. The module follows the newest stable Companion API. Raising the API version is a **major** version bump.
   - Entry point: `export default class ModuleInstance` and `export { UpgradeScripts }` in `src/main.ts`. There is no `runEntrypoint`. Import the class type with `import type ModuleInstance from './main.js'`.
   - Options in upgrade-script props are wrapped as `{ isExpression, value }`. Handle both forms.

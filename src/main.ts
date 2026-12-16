@@ -118,7 +118,7 @@ export default class ModuleInstance extends InstanceBase<ModuleTypes> {
 	handleOSCMessage(address: string, args: unknown[], typeTags?: string): void {
 		this.log('debug', `OSC received: ${address} ${typeTags ? ',' + typeTags + ' ' : ''}${JSON.stringify(args)}`)
 
-		const seq = parseSequenceAddress(address, this.config.outputPrefix, this.config.sequenceAddress)
+		const seq = parseSequenceAddress(address, this.config.outputPrefix)
 		if (seq === null) return
 
 		const prev = this.seqCache.get(seq)

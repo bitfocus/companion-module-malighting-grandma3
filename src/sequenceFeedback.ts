@@ -1,10 +1,11 @@
 // Parsing of grandMA3 native "Object Playback Feedback" for sequences.
-// Format (grandMA3 OSC API, v2.2.1.1):
-//   /[prefix/]<seqBase>.X ,sis <KeyFn>, 0|1, "<SeqName> <CueNumber> <CueName>"  (3rd arg missing for "Off")
-//   /[prefix/]<seqBase>.X ,sif <FaderFn>, handle, 0.0 … 100.0                    (absolute fader)
-//   /[prefix/]<seqBase>.X ,sii <FaderFn>, handle, -100 … 100                     (relative, rotary knob)
+// Format (grandMA3 OSC API, v2.6):
+//   /[prefix/]14.14.1.7.X ,sis  <KeyFn>, 0|1, "<SeqName>;<CueNumber> <CueName>"  (3rd arg missing for "Off")
+//   /[prefix/]14.14.1.7.X ,sifs <FaderFn>, handle, 0.0 … 100.0, "<SeqName>"      (absolute fader)
+//   /[prefix/]14.14.1.7.X ,siis <FaderFn>, handle, -100 … 100, "<SeqName>"       (relative, rotary knob)
 
-export const DEFAULT_SEQUENCE_ADDRESS = '14.14.1.6'
+/** Enumerated address of the sequence pool in grandMA3 2.6 (Sequence X = 14.14.1.7.X). */
+const SEQUENCE_ADDRESS = /^14\.14\.1\.7\.(\d+)$/
 
 /** Converts an action/feedback option value to text. Objects/arrays/null become an empty string. */
 export function optionText(value: unknown): string {
@@ -24,7 +25,7 @@ export type SequenceState = {
 	name?: string
 	cueNumber?: string
 	cueName?: string
-	/** raw "<SeqName> <CueNumber> <CueName>" string as sent by grandMA3 */
+	/** raw "<SeqName>;<CueNumber> <CueName>" string as sent by grandMA3 */
 	raw?: string
 	lastKey?: string
 }
@@ -34,13 +35,11 @@ const TOGGLE_KEYS = new Set(['Toggle'])
 const MOMENTARY_KEYS = new Set(['Flash', 'Temp', 'Swop'])
 const ON_KEYS = new Set(['On', 'Top', 'Goto'])
 
-const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 /**
  * Returns the sequence number if the address belongs to a sequence, otherwise null.
  * Accepts "/<path>" and "/<prefix>/<path>". If outputPrefix is set, the prefix must match.
  */
-export function parseSequenceAddress(address: string, outputPrefix: string, seqBase: string): number | null {
+export function parseSequenceAddress(address: string, outputPrefix: string): number | null {
 	if (typeof address !== 'string') return null
 	const parts = address.split('/').filter((p) => p.length > 0)
 
@@ -55,19 +54,18 @@ export function parseSequenceAddress(address: string, outputPrefix: string, seqB
 		return null
 	}
 
-	const base = (seqBase || DEFAULT_SEQUENCE_ADDRESS).trim().replace(/^\/+|\.+$/g, '')
-	const match = new RegExp(`^${escapeRegex(base)}\\.(\\d+)$`).exec(path)
+	const match = SEQUENCE_ADDRESS.exec(path)
 	if (!match) return null
 
 	const seq = Number(match[1])
 	return Number.isInteger(seq) && seq > 0 ? seq : null
 }
 
-/** Splits "<SeqName> <CueNumber> <CueName>". Greedy name, so default cue names like "Cue 3" work. */
+/** Splits "<SeqName>;<CueNumber> <CueName>". */
 export function parseCueInfo(raw: string): { name?: string; cueNumber?: string; cueName?: string } {
-	const match = /^(.+) (\d+(?:\.\d+)?) (.*)$/.exec(raw)
+	const match = /^(.*?);(\d+(?:\.\d+)?)(?: (.*))?$/.exec(raw)
 	if (!match) return {}
-	return { name: match[1], cueNumber: match[2], cueName: match[3] }
+	return { name: match[1], cueNumber: match[2], cueName: match[3] ?? '' }
 }
 
 const toNumber = (v: unknown): number | null => {
@@ -98,6 +96,8 @@ export function applySequenceMessage(
 		const value = toNumber(args[2])
 		if (value === null) return null
 		const isRelative = isRelativeFaderMessage(second, typeTags)
+		// sequence name as 4th argument (sifs / siis)
+		if (typeof args[3] === 'string' && args[3].length > 0) next.name = args[3]
 
 		if (fn === 'FaderMaster') {
 			if (isRelative) {
@@ -145,7 +145,7 @@ export function applySequenceMessage(
 	return next
 }
 
-/** "sii" = relative move (rotary knob), "sif" = absolute fader position. */
+/** "siis" = relative move (rotary knob), "sifs" = absolute fader position. */
 function isRelativeFaderMessage(handle: number, typeTags?: string): boolean {
 	if (typeof typeTags === 'string' && typeTags.length >= 3) return typeTags.charAt(2) === 'i'
 	// Without type tags: handle 0 is only used by physical rotary knobs (relative)

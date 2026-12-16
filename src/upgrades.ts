@@ -5,7 +5,6 @@ import type {
 	CompanionUpgradeContext,
 } from '@companion-module/base'
 import type { ModuleConfig } from './config.js'
-import { DEFAULT_SEQUENCE_ADDRESS } from './sequenceFeedback.js'
 
 type UpgradeProps = CompanionStaticUpgradeProps<ModuleConfig, undefined>
 type UpgradeResult = CompanionStaticUpgradeResult<ModuleConfig, undefined>
@@ -66,21 +65,19 @@ function migratePrefixAndPorts(_context: CompanionUpgradeContext<ModuleConfig>, 
 	return result
 }
 
+/**
+ * Used to add the "sequenceAddress" config field, which no longer exists (the address is fixed
+ * by grandMA3 2.6). Kept as a no-op because upgrade scripts must never be removed.
+ */
 function addSequenceFeedbackAddress(
 	_context: CompanionUpgradeContext<ModuleConfig>,
-	props: UpgradeProps,
+	_props: UpgradeProps,
 ): UpgradeResult {
-	const result: UpgradeResult = {
+	return {
 		updatedActions: [],
 		updatedConfig: null,
 		updatedFeedbacks: [],
 	}
-	const cfg = props.config
-	if (cfg && cfg.sequenceAddress === undefined) {
-		cfg.sequenceAddress = DEFAULT_SEQUENCE_ADDRESS
-		result.updatedConfig = cfg
-	}
-	return result
 }
 
 /** Module API 2.2: the ports are number fields instead of text fields with Regex.PORT. */
@@ -110,11 +107,30 @@ function convertPortsToNumbers(_context: CompanionUpgradeContext<ModuleConfig>, 
 	return result
 }
 
+/** The sequence address is fixed by grandMA3 2.6, so the "sequenceAddress" config field was removed. */
+function removeSequenceAddressConfig(
+	_context: CompanionUpgradeContext<ModuleConfig>,
+	props: UpgradeProps,
+): UpgradeResult {
+	const result: UpgradeResult = {
+		updatedActions: [],
+		updatedConfig: null,
+		updatedFeedbacks: [],
+	}
+	const cfg = props.config as (ModuleConfig & { sequenceAddress?: unknown }) | null | undefined
+	if (cfg && 'sequenceAddress' in cfg) {
+		delete cfg.sequenceAddress
+		result.updatedConfig = cfg
+	}
+	return result
+}
+
 export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig, undefined>[] = [
 	updateExecButtonPageFromDropdownToInteger,
 	migratePrefixAndPorts,
 	addSequenceFeedbackAddress,
 	convertPortsToNumbers,
+	removeSequenceAddressConfig,
 	/*
 	 * Place your upgrade scripts here
 	 * Remember that once it has been added it cannot be removed!

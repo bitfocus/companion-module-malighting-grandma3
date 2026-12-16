@@ -1,5 +1,4 @@
 import type { SomeCompanionConfigField } from '@companion-module/base'
-import { DEFAULT_SEQUENCE_ADDRESS } from './sequenceFeedback.js'
 
 export type ModuleConfig = {
 	host: string
@@ -7,7 +6,6 @@ export type ModuleConfig = {
 	inputPrefix: string
 	outputPrefix: string
 	feedbackPort: number
-	sequenceAddress: string
 }
 
 export function GetConfigFields(): SomeCompanionConfigField[] {
@@ -70,18 +68,6 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 			label: 'grandMA3 Output Prefix',
 			width: 6,
 			default: '',
-		},
-		{
-			type: 'textinput',
-			id: 'sequenceAddress',
-			label: 'Sequence address (feedback)',
-			tooltip:
-				'Enumerated address of the sequence pool, without the sequence number. ' +
-				'It can change between grandMA3 versions. Check it with: Lua "Printf(GetObject(\'Sequence 1\'):Addr())" ' +
-				'and remove the last number.',
-			width: 6,
-			default: DEFAULT_SEQUENCE_ADDRESS,
-			regex: '/^\\d+(\\.\\d+)*$/',
 		},
 	]
 }
